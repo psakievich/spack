@@ -24,7 +24,7 @@ class ConfigScopePriority(enum.IntEnum):
     COMMAND_LINE = 4
 
 
-class PropagationPolicy(enum.Enum):
+class PropagationPolicy(enum.IntEnum):
     """Enum to specify the behavior of a propagated dependency"""
 
     NONE = enum.auto()
