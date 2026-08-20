@@ -1554,6 +1554,10 @@ class SpackSolverSetup:
     def target_ranges(self, spec, single_target_fn):
         target = spec.architecture.target
 
+        # target is unconstrained
+        if str(target) == ":":
+            return []
+
         # Check if the target is a concrete target
         if str(target) in spack.vendor.archspec.cpu.TARGETS:
             return [single_target_fn(spec.name, target)]

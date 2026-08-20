@@ -4739,3 +4739,9 @@ def test_conflict_with_direct_dependency_on_virtual_provider(default_mock_concre
 
     with pytest.raises(spack.solver.asp.UnsatisfiableSpecError):
         default_mock_concretization("conflict-virtual +conflict_transitive")
+
+
+def test_target_star_concretizes(mock_packages, config):
+    """target=* is not a literal unknown target '*' but rather an unconstrained target"""
+    concrete = spack.concretize.concretize_one("pkg-a target=*")
+    assert concrete.architecture.target_concrete
