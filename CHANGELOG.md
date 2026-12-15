@@ -1,3 +1,31 @@
+# v1.0.5 (2026-12-15)
+
+## Bug fixes
+
+* Spec semantics:
+  * Support ``<key>=*`` for architecture-related variants (#51261)
+  * ``ArchSpec``: a star means any value in ``intersects`` too (#52853)
+  * Apply the patch prefix rule to ``intersects`` too (#52852)
+  * Constrain the abstract hash after the checks, and return whether anything changed (#52906)
+* Spec parsing and printing:
+  * Keep commas in a ``when=`` edge attribute (#52846)
+  * Print compiler flags in the order they are stored (#52849)
+* Fix variable expansion in mirror URLs (#53467)
+* Fix the ``pull``/``fetch`` typo in the mirrors schema (#52490)
+* Error on unrecognized top-level flags (#52283)
+* Reporters: fix a hard install failure with non-UTF-8 logs (#52235)
+* Fix a ``TypeError`` when raising ``InvalidNamespaceError`` (#52689)
+
+## Architecture and platform support
+
+* Add support for macOS 27 (Golden Gate) (#52514)
+* Add support for Alder Lake and Arrow Lake, and update archspec (#51408, #52381, #52855, #52919)
+
+## Other changes
+
+* CI: pin versioned GitHub Actions to SHAs, and pin bootstrapping CI to Ubuntu 24.04 (#52218, #53247)
+
+
 # v1.0.4 (2026-02-23)
 
 ## Bug fixes
