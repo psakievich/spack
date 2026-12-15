@@ -1,3 +1,45 @@
+# v1.2.3 (2026-12-15)
+
+## Bug fixes
+
+* Spec semantics:
+  * Make ``satisfies``, ``intersects`` and ``constrain`` consistent for architectures, including ``target=*`` (#52853, #52856)
+  * Apply the patch prefix rule to ``intersects`` too (#52852)
+  * A namespace is a constraint for ``satisfies`` (#52894)
+  * An anonymous spec is not inside a named one (#52861)
+  * Constraining an edge merges the propagation policy (#52905)
+  * Constrain the abstract hash after the checks, and return whether anything changed (#52906)
+  * Make ``PropagationPolicy`` orderable (#52847)
+  * Fix version intersection and satisfaction (#52998)
+* Spec parsing, printing and serialization:
+  * Round-trip abstract specs through ``to_dict`` (#52788)
+  * Round-trip parallel edges through ``to_dict`` and make ``constrain`` commutative (#52844)
+  * Keep commas in a ``when=`` edge attribute (#52846)
+  * Attach a ``^dep`` only when its sub-DAG is complete (#52859)
+  * Print compiler flags in the order they are stored (#52849)
+  * Print a blank before the abstract hash (#52848)
+* Solver:
+  * Fix escaping of config values in ASP facts (#52898)
+  * Externals use the variant values allowed by the external's version (#52988)
+* Environments:
+  * Record namespaces with abstract concretized roots (#52896)
+  * ``spack env list`` does not descend into environment subdirectories (#52933)
+* ``spack audit`` fails when a configured repository cannot be constructed (#53099)
+* Fix variable expansion in mirror URLs (#53467)
+* Bootstrap installs only the clingo binary matching the interpreter (#52922)
+* ``module_cmd``: allow loading already-loaded modules (#52752)
+* Show key fingerprints in ``PickKeyException`` (#52884)
+* SBOMs: SPDX 2.3 compliant ``spdx_id`` and ``checksums``, and no ``url_for_version()`` for git-resolved versions (#52902, #53181)
+
+## Architecture support
+
+* Add support for Alder Lake and Arrow Lake, and update archspec (#52855, #52919)
+
+## Other changes
+
+* CI: pin bootstrapping CI to Ubuntu 24.04 (#53247)
+
+
 # v1.2.2 (2026-07-20)
 
 ## Bug fixes
