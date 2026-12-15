@@ -1,3 +1,48 @@
+# v1.1.2 (2026-12-15)
+
+## Bug fixes
+
+* Spec semantics:
+  * Fix ``%<virtual>`` satisfying itself (#51773)
+  * Fix ``_constrain_dependencies`` (#51870)
+  * ``ArchSpec``: a star means any value in ``intersects`` too (#52853)
+  * ``ArchSpec``: fix ``satisfies``, ``intersects`` and ``constrain`` for targets; ``target=*`` now means any target (#52856)
+  * Apply the patch prefix rule to ``intersects`` too (#52852)
+  * Constraining an edge merges the propagation policy (#52905)
+  * Constrain the abstract hash after the checks, and return whether anything changed (#52906)
+  * Make ``PropagationPolicy`` orderable (#52847)
+* Spec parsing and printing:
+  * Keep commas in a ``when=`` edge attribute (#52846)
+  * Print compiler flags in the order they are stored (#52849)
+* Solver:
+  * Choose ``virtual_on_edge`` and derive ``depends_on`` (#52003)
+  * Make ``%foo=bar`` in a ``when`` condition strict (#51923)
+  * The ``compiler_mixing:`` option applies per language (#51796)
+  * Allow multiple ``py-setuptools-scm`` specs in a dependency graph (#52595)
+* Externals: fix parsing single-valued variants (#52250)
+* Environments:
+  * Record namespaces with abstract concretized roots (#52896)
+  * ``spack env list`` does not descend into environment subdirectories (#52933)
+  * ``spack undevelop --all`` works again (#51848)
+* ``spack audit`` fails when a configured repository cannot be constructed (#53099)
+* Fix variable expansion in mirror URLs (#53467)
+* Fix the ``pull``/``fetch`` typo in the mirrors schema (#52490)
+* Error on unrecognized top-level flags (#52283)
+* Reporters: fix a hard install failure with non-UTF-8 logs (#52235)
+* Fix a locking issue in ``pull_checkout_branch`` (#51854)
+* Fix a ``TypeError`` when raising ``InvalidNamespaceError`` (#52689)
+* Bootstrap installs only the clingo binary matching the interpreter (#52922)
+
+## Architecture and platform support
+
+* Add support for macOS 27 (Golden Gate) (#52514)
+* Add support for Alder Lake and Arrow Lake, and update archspec to v0.2.6 and later (#52381, #52855, #52919)
+
+## Other changes
+
+* CI: pin versioned GitHub Actions to SHAs, and pin bootstrapping CI to Ubuntu 24.04 (#52218, #53247)
+
+
 # v1.1.1 (2026-01-14)
 
 ## Usability and performance enhancements
