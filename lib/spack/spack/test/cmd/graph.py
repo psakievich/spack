@@ -190,6 +190,7 @@ def test_graph_before_context_warning():
     warning = "dependents are only searched among"
 
     assert warning in graph("-B", "1", "libelf")
+    assert warning in graph("-C", "1", "libelf")
     assert warning not in graph("-A", "1", "libelf")
     assert warning not in graph("--installed", "-B", "1", "libelf")
 

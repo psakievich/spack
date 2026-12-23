@@ -710,6 +710,6 @@ def select_with_context(
     selection = _within_levels(starts, dependencies, dependency_levels)
     selection |= _within_levels(starts, dependents, dependent_levels)
 
-    roots = [nodes[h] for h in selection if not dependents[h] & selection]
+    roots = [nodes[h] for h in selection if dependents[h].isdisjoint(selection)]
     roots.sort(key=lambda s: (s.name, s.dag_hash()))
     return roots, selection
