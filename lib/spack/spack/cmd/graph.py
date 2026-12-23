@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 import argparse
+import math
 
 import spack.cmd
 import spack.config
@@ -24,24 +25,21 @@ section = "query"
 level = "long"
 
 
-def _context_level(value: str) -> int:
+def _context_level(value: str) -> float:
     """Validate the argument of the -A, -B and -C options"""
+    if value == "all":
+        return math.inf
     try:
         result = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"{value} is not an integer")
+        raise argparse.ArgumentTypeError(f"{value} is neither an integer nor 'all'")
     if result < 0:
         raise argparse.ArgumentTypeError(f"{value} is negative")
     return result
 
 
 def _universe(args, env, specs):
-    """Return the roots of the DAGs the context around the matched specs is taken from.
-
-    Dependents only exist relative to a set of specs to look them up in, which is the whole
-    DB with --installed, the whole environment if one is active, and the DAGs of the matched
-    specs otherwise.
-    """
+    """Return the roots of the DAGs in which dependents are looked up"""
     if args.installed:
         return spack.store.STORE.db.query()
     if env:
@@ -57,16 +55,6 @@ Outside of an environment, the command concretizes specs and graphs them, unless
 
 If an environment is active, specs are matched from the currently available concrete specs
 in the lockfile.
-
-The -A, -B and -C options work like the context options of ``grep``: the matched specs are
-the "hits", and the graph is pruned to them plus the requested number of levels of context
-around them. -A follows dependencies, like the lines ``grep`` prints after a hit, and -B
-follows dependents, like the lines it prints before one. A level of 0 means "follow that
-direction all the way to the terminal nodes", so the default output is the same as -A 0.
-
-Dependents are only followed within the specs the command queries, i.e. the whole DB with
---installed, the whole lockfile within an environment, and the DAGs of the concretized specs
-otherwise.
 
 """
     method = subparser.add_mutually_exclusive_group()
@@ -101,7 +89,7 @@ otherwise.
         metavar="NUM",
         type=_context_level,
         default=None,
-        help="graph NUM levels of dependencies below each matched spec (0 for all of them)",
+        help="graph only NUM levels of dependencies of the matched specs, or 'all'",
     )
     context.add_argument(
         "-B",
@@ -109,7 +97,7 @@ otherwise.
         metavar="NUM",
         type=_context_level,
         default=None,
-        help="graph NUM levels of dependents above each matched spec (0 for all of them)",
+        help="graph only NUM levels of dependents of the matched specs, or 'all'",
     )
     context.add_argument(
         "-C",
@@ -117,7 +105,7 @@ otherwise.
         metavar="NUM",
         type=_context_level,
         default=None,
-        help="shorthand for ``-A NUM -B NUM``",
+        help="same as -A NUM -B NUM, each of which takes precedence over -C",
     )
 
     arguments.add_common_arguments(subparser, ["deptype", "long", "very_long", "specs"])
@@ -131,15 +119,9 @@ def graph(parser, args):
     if args.color and not args.dot:
         args.subparser.error("the --color option can be used only with --dot")
 
-    dependency_levels, dependent_levels = args.after_context, args.before_context
-    if args.context is not None:
-        if dependency_levels is not None or dependent_levels is not None:
-            args.subparser.error(
-                "the -C option cannot be used together with -A or -B, it is a shorthand for both"
-            )
-        dependency_levels = dependent_levels = args.context
-
-    use_context = dependency_levels is not None or dependent_levels is not None
+    use_context = any(
+        x is not None for x in (args.after_context, args.before_context, args.context)
+    )
     if use_context and args.static:
         args.subparser.error("the -A, -B and -C options cannot be used with --static")
 
@@ -170,6 +152,17 @@ def graph(parser, args):
 
     selection = None
     if use_context:
+        # Like in grep, -A and -B take precedence over -C
+        default = args.context or 0
+        dependency_levels = default if args.after_context is None else args.after_context
+        dependent_levels = default if args.before_context is None else args.before_context
+
+        if dependent_levels and not args.installed and not env:
+            tty.warn(
+                "dependents are only searched among the given specs and their dependencies",
+                "use --installed or an active environment to search more specs",
+            )
+
         specs, selection = select_with_context(
             specs,
             _universe(args, env, specs),
@@ -177,8 +170,6 @@ def graph(parser, args):
             dependent_levels=dependent_levels,
             depflag=args.deptype,
         )
-        if not specs:
-            tty.die("no spec matching the query")
 
     if args.dot:
         if args.very_long:

@@ -106,6 +106,22 @@ class AsciiGraph:
         """Whether a node is part of the subgraph being graphed"""
         return self.selection is None or node.dag_hash() in self.selection
 
+    def _selected_edges(self, node: spack.spec.Spec) -> List[spack.spec.DependencySpec]:
+        """Edges from a node to its dependencies in the subgraph being graphed"""
+        edges = node.edges_to_dependencies(depflag=self.depflag)
+        return [edge for edge in edges if self._selected(edge.spec)]
+
+    def _nodes_in_topological_order(self, spec: spack.spec.Spec) -> List[spack.spec.Spec]:
+        """Nodes that can be reached from spec without going through unselected nodes"""
+        reachable = {spec.dag_hash()}
+        result = []
+        for node in spec.traverse(order="topo", deptype=self.depflag):
+            # Parents come first, so by now we know if any of them is reachable
+            if node.dag_hash() in reachable:
+                result.append(node)
+                reachable.update(edge.spec.dag_hash() for edge in self._selected_edges(node))
+        return result
+
     def _write_edge(self, string, index, sub=0):
         """Write a colored edge to the output stream."""
         # Ignore empty frontier entries (they're just collapsed)
@@ -330,11 +346,7 @@ class AsciiGraph:
         self._out = spack.util.tty.color.ColorStream(out, color=color)
 
         # We'll traverse the spec in topological order as we graph it.
-        nodes_in_topological_order = [
-            node
-            for node in spec.traverse(order="topo", deptype=self.depflag)
-            if self._selected(node)
-        ]
+        nodes_in_topological_order = self._nodes_in_topological_order(spec)
         nodes_in_topological_order.reverse()
 
         # Work on a copy to be nondestructive
@@ -430,14 +442,7 @@ class AsciiGraph:
 
                 # Replace node with its dependencies
                 self._frontier.pop(i)
-                edges = sorted(
-                    (
-                        edge
-                        for edge in node.edges_to_dependencies(depflag=self.depflag)
-                        if self._selected(edge.spec)
-                    ),
-                    reverse=True,
-                )
+                edges = sorted(self._selected_edges(node), reverse=True)
                 if edges:
                     deps = [e.spec.dag_hash() for e in edges]
                     self._connect_deps(i, deps, "new-deps")  # anywhere.
@@ -456,19 +461,6 @@ def graph_ascii(
     depflag: dt.DepFlag = dt.ALL,
     selection: Optional[Set[str]] = None,
 ):
-    """Write an ascii graph of a spec to ``out``.
-
-    Args:
-        spec: root of the graph to be drawn
-        node: character used to represent a node
-        out: optional output stream. If None sys.stdout is used
-        debug: print internal state of the graph next to each line
-        indent: number of spaces to indent the graph by
-        color: whether to write in color. Default is to autodetect
-        depflag: dependency types to consider
-        selection: if not None, dag hashes of the only nodes to be drawn. Nodes outside of
-            this set, and the edges pointing to them, are pruned from the graph
-    """
     graph = AsciiGraph()
     graph.debug = debug
     graph.indent = indent
@@ -624,8 +616,7 @@ def graph_dot(
         builder: builder to use to render the graph
         depflag: dependency types to consider
         out: optional output stream. If None sys.stdout is used
-        selection: if not None, dag hashes of the only nodes to be represented. Nodes outside
-            of this set, and the edges incident to them, are pruned from the graph
+        selection: if not None, dag hashes of the only nodes to be represented
     """
     if not specs:
         raise ValueError("Must provide specs to graph_dot")
@@ -645,10 +636,7 @@ def graph_dot(
 
 
 def _edge_in_selection(edge: spack.spec.DependencySpec, selection: Set[str]) -> bool:
-    """Whether both ends of an edge are part of a selected subgraph.
-
-    The synthetic edges yielded for root nodes have no parent, so only their child counts.
-    """
+    """Whether both ends of an edge are selected. Edges to root nodes have no parent."""
     if edge.parent is not None and edge.parent.dag_hash() not in selection:
         return False
     return edge.spec.dag_hash() in selection
@@ -657,16 +645,7 @@ def _edge_in_selection(edge: spack.spec.DependencySpec, selection: Set[str]) -> 
 def _adjacency(
     specs: Iterable[spack.spec.Spec], depflag: dt.DepFlag
 ) -> Tuple[Dict[str, spack.spec.Spec], Dict[str, Set[str]], Dict[str, Set[str]]]:
-    """Return the nodes of the DAGs rooted at ``specs``, and their edges in both directions.
-
-    Args:
-        specs: roots of the DAGs to be analyzed
-        depflag: dependency types to consider
-
-    Returns:
-        A tuple of three dicts, all keyed by dag hash: the nodes themselves, the dag hashes
-        of the dependencies of each node, and the dag hashes of its dependents.
-    """
+    """Return the nodes, dependencies and dependents in the DAGs of ``specs``, by dag hash."""
     nodes: Dict[str, spack.spec.Spec] = {}
     for node in spack.traverse.traverse_nodes(
         specs, deptype=depflag, key=spack.traverse.by_dag_hash
@@ -678,32 +657,24 @@ def _adjacency(
     for parent_hash, node in nodes.items():
         for edge in node.edges_to_dependencies(depflag=depflag):
             child_hash = edge.spec.dag_hash()
-            # Dependents are only tracked within the given universe of specs
-            if child_hash not in nodes:
-                continue
             dependencies[parent_hash].add(child_hash)
             dependents[child_hash].add(parent_hash)
 
     return nodes, dependencies, dependents
 
 
-def _within_levels(starts: Iterable[str], adjacency: Dict[str, Set[str]], levels: int) -> Set[str]:
-    """Breadth-first search of the nodes at most ``levels`` edges away from ``starts``.
-
-    Args:
-        starts: dag hashes the search starts from, included in the result
-        adjacency: dag hashes of the neighbors of each node, keyed by dag hash
-        levels: maximum number of edges to follow. Zero means follow them until there are
-            no more neighbors i.e. all the way to the terminal nodes
-    """
+def _within_levels(
+    starts: Iterable[str], adjacency: Dict[str, Set[str]], levels: float
+) -> Set[str]:
+    """Return ``starts`` and the nodes at most ``levels`` edges away from them."""
     result = set(starts)
     frontier = list(result)
     level = 0
-    while frontier and (levels == 0 or level < levels):
+    while frontier and level < levels:
         level += 1
         next_frontier = []
         for current in frontier:
-            for neighbor in adjacency.get(current, ()):
+            for neighbor in adjacency[current]:
                 if neighbor not in result:
                     result.add(neighbor)
                     next_frontier.append(neighbor)
@@ -715,33 +686,29 @@ def select_with_context(
     matches: Iterable[spack.spec.Spec],
     universe: Iterable[spack.spec.Spec],
     *,
-    dependency_levels: Optional[int] = None,
-    dependent_levels: Optional[int] = None,
+    dependency_levels: float = 0,
+    dependent_levels: float = 0,
     depflag: dt.DepFlag = dt.ALL,
 ) -> Tuple[List[spack.spec.Spec], Set[str]]:
     """Select the nodes around ``matches``, like the context lines ``grep`` prints around a hit.
 
     Args:
         matches: nodes the context is computed around
-        universe: roots of the DAGs the matches and their context are taken from. Dependents
-            are only followed within this set of specs
-        dependency_levels: how many levels of dependencies to follow below each match. Zero
-            follows them all the way to the terminal nodes, None follows none of them
-        dependent_levels: same, for the dependents above each match
+        universe: roots of the DAGs, besides those of the matches, to look up dependents in
+        dependency_levels: levels of dependencies to select, ``math.inf`` for all of them
+        dependent_levels: levels of dependents to select, ``math.inf`` for all of them
         depflag: dependency types to consider
 
     Returns:
-        A tuple with the roots of the selected subgraph, i.e. the selected nodes that have no
-        selected dependent, and the dag hashes of all the selected nodes.
+        The selected nodes without selected dependents, and the dag hashes of all selected nodes
     """
-    nodes, dependencies, dependents = _adjacency(universe, depflag)
+    matches = list(matches)
+    # The universe may not reach all the matches through edges of the requested types
+    nodes, dependencies, dependents = _adjacency([*universe, *matches], depflag)
 
-    starts = {s.dag_hash() for s in matches if s.dag_hash() in nodes}
-    selection = set(starts)
-    if dependency_levels is not None:
-        selection |= _within_levels(starts, dependencies, dependency_levels)
-    if dependent_levels is not None:
-        selection |= _within_levels(starts, dependents, dependent_levels)
+    starts = {s.dag_hash() for s in matches}
+    selection = _within_levels(starts, dependencies, dependency_levels)
+    selection |= _within_levels(starts, dependents, dependent_levels)
 
     roots = [nodes[h] for h in selection if not dependents[h] & selection]
     roots.sort(key=lambda s: (s.name, s.dag_hash()))
